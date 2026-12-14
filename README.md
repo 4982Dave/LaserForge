@@ -38,6 +38,12 @@ oder Doppelklick auf `start.bat`. Die App startet ihr Python-Backend selbst (Por
 4. **✦ Generieren** → Prompt eingeben → Kosten schätzen → Generieren → Bild anklicken, um es
    einzufügen. Es läuft danach durch dieselbe S/W-Umwandlung wie jedes andere Bild.
 
+**Alternative ohne API-Key (MCP):** ⚙ Einstellungen → Zugang „Higgsfield-Konto“ → „Bei Higgsfield
+anmelden“ (OAuth im Browser, Token im Windows-Tresor). Verbrauch läuft über das Konto (Credits),
+nicht in USD. Code: `backend/providers/higgsfield_mcp.py`. **Noch nie live getestet** (nur gegen einen
+Mock-MCP-Server): Ob Higgsfield OAuth für eigene Apps zulässt und wie die Tool-Antworten genau
+aussehen, zeigt erst der erste echte Versuch.
+
 Das Credit-Feld unten zeigt den **lokal mitgezählten, geschätzten** Verbrauch gegen dein Budget.
 Die Higgsfield-API bietet laut Dokumentation keine Abfrage des Restguthabens; den exakten Stand
 siehst du in der Konsole.

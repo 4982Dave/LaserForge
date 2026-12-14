@@ -523,12 +523,27 @@ async function loadProviders() {
 /* Einstellungen */
 async function openSettings() {
   const p = await loadProviders();
-  $("#setState").innerHTML = p.configured ? "✔ Zugang gespeichert (Secret wird nie angezeigt)" : "Noch kein Zugang eingetragen.";
+  $("#setMode").value = p.mode; $("#setPay").value = p.pay || ""; showMode();
+  $("#setState").innerHTML = p.configured ? (p.mode === "mcp" ? "✔ Angemeldet" : "✔ Zugang gespeichert (Secret wird nie angezeigt)") : "Noch kein Zugang eingerichtet.";
   $("#setKeyId").value = ""; $("#setKeySecret").value = "";
   $("#setKeyId").placeholder = p.configured ? "•••• gespeichert – nur zum Ersetzen ausfüllen" : "";
   $("#setBudget").value = p.usage.budget_usd || ""; $("#setRes").value = p.resolution; $("#setModel").value = p.model;
   $("#setModal").hidden = false;
 }
+function showMode() {
+  const m = $("#setMode").value === "mcp";
+  $("#setApiBox").hidden = m; $("#setMcpBox").hidden = !m; $("#setModel").parentElement.hidden = m;
+}
+$("#setMode").addEventListener("change", showMode);
+$("#setLogin").addEventListener("click", async () => {
+  const b = $("#setLogin"); b.disabled = true; b.textContent = "Warte auf Anmeldung im Browser …";
+  try {
+    const r = await fetch("/api/providers/higgsfield/mcp/login", { method: "POST" });
+    const j = await r.json(); if (!r.ok) throw new Error(j.detail);
+    toast("Bei Higgsfield angemeldet.", "ok"); await openSettings();
+  } catch (e) { toast(esc(e.message || e), "err"); }
+  b.disabled = false; b.textContent = "Bei Higgsfield anmelden";
+});
 $("#btnSettings").addEventListener("click", openSettings);
 $("#setClose").addEventListener("click", () => ($("#setModal").hidden = true));
 $("#setSave").addEventListener("click", async () => {
@@ -540,7 +555,8 @@ $("#setSave").addEventListener("click", async () => {
       if (!r.ok) throw new Error((await r.json()).detail);
     }
     const r2 = await fetch("/api/providers/higgsfield/settings", { method: "PUT", headers: J,
-      body: JSON.stringify({ budget_usd: parseFloat($("#setBudget").value) || 0, resolution: $("#setRes").value, model: $("#setModel").value }) });
+      body: JSON.stringify({ budget_usd: parseFloat($("#setBudget").value) || 0, resolution: $("#setRes").value, model: $("#setModel").value,
+        mode: $("#setMode").value, pay: $("#setPay").value }) });
     if (!r2.ok) throw new Error((await r2.json()).detail);
     $("#setModal").hidden = true; await loadProviders(); toast("Einstellungen gespeichert.", "ok");
   } catch (e) { toast(esc(e.message || e), "err"); }
@@ -548,6 +564,7 @@ $("#setSave").addEventListener("click", async () => {
 $("#setRemove").addEventListener("click", async () => {
   if (!confirm("Higgsfield-Zugang aus dem Windows-Tresor entfernen?")) return;
   await fetch("/api/providers/higgsfield/keys", { method: "DELETE" });
+  await fetch("/api/providers/higgsfield/mcp", { method: "DELETE" });
   $("#setModal").hidden = true; loadProviders(); toast("Zugang entfernt.");
 });
 
@@ -562,7 +579,7 @@ async function estimateGen() {
   const r = await fetch("/api/generate/higgsfield", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(genBody({ estimate_only: true })) });
   const j = await r.json();
   $("#genEst").innerHTML = r.ok
-    ? (j.usd != null ? `Geschätzte Kosten: <b>${usd(j.usd)}</b> für ${$("#genN").value} Bild(er) · ${j.aspect_ratio}` : "Keine Kostenschätzung verfügbar für dieses Modell.")
+    ? (j.credits != null ? `Geschätzte Kosten: <b>${j.credits} Credits</b> für ${$("#genN").value} Bild(er) · ${j.aspect_ratio}` : j.usd != null ? `Geschätzte Kosten: <b>${usd(j.usd)}</b> für ${$("#genN").value} Bild(er) · ${j.aspect_ratio}` : "Keine Kostenschätzung verfügbar für dieses Modell.")
     : esc(j.detail || "Fehler");
 }
 async function openGen() {
@@ -589,7 +606,7 @@ $("#genGo").addEventListener("click", async () => {
       const f = e.target.closest("figure"); if (!f) return;
       addGenerated(j.images[+f.dataset.i]); toast("Bild eingefügt – du kannst weitere wählen.", "ok");
     };
-    $("#genEst").innerHTML = `Fertig · ca. <b>${usd(j.usd)}</b> verbraucht. Klicke ein Bild, um es einzufügen.`;
+    $("#genEst").innerHTML = `Fertig · ${j.usd != null ? `ca. <b>${usd(j.usd)}</b>` : "Credits"} verbraucht. Klicke ein Bild, um es einzufügen.`;
     loadProviders();
   } catch (e) { $("#genEst").innerHTML = `<span style="color:#ffb0b0">${esc(e.message)}</span>`; }
   go.disabled = false; go.textContent = "Generieren";

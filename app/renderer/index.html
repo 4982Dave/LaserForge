@@ -142,9 +142,21 @@
   <div class="modal-box wide">
     <h3>Einstellungen · Higgsfield</h3>
     <p class="hint">Die API ist ein eigenes Konto-Guthaben (USD, getrennt vom Abo). Zugangsdaten erstellst du in der Higgsfield-Konsole (Key-ID + Secret). Sie werden im Windows-Tresor gespeichert, nicht in Dateien.</p>
+    <label class="field"><span>Zugang</span><select id="setMode">
+      <option value="api">API-Key (eigenes USD-Guthaben)</option>
+      <option value="mcp">Higgsfield-Konto (Anmeldung im Browser, MCP)</option></select></label>
     <div class="px" id="setState" style="margin:10px 0"></div>
+    <div id="setApiBox">
     <label class="field"><span>Key-ID</span><input id="setKeyId" type="text" autocomplete="off" spellcheck="false"></label>
-    <label class="field"><span>Key-Secret</span><input id="setKeySecret" type="password" autocomplete="off"></label>
+    <label class="field"><span>Key-Secret</span><input id="setKeySecret" type="password" autocomplete="off"></label></div>
+    <div id="setMcpBox" hidden>
+      <p class="hint">Anmeldung über deinen Higgsfield-Account (OAuth, kein Key). Der Browser öffnet sich; das Token landet im Windows-Tresor. Der Verbrauch läuft über dein Konto (Credits), nicht in USD.</p>
+      <button id="setLogin" class="mini accent" style="margin:6px 0 10px">Bei Higgsfield anmelden</button>
+      <label class="field"><span>Bezahlung</span><select id="setPay">
+        <option value="">Nachfragen (Abbruch mit Hinweis)</option>
+        <option value="credits">Immer Credits</option>
+        <option value="unlim">Gratis-Kontingent nutzen, wenn vorhanden</option></select></label>
+    </div>
     <div class="two">
       <label class="field"><span>Monatsbudget (USD)</span><input id="setBudget" type="number" min="0" step="1"></label>
       <label class="field"><span>Auflösung</span><select id="setRes"><option>2K</option><option>4K</option></select></label>

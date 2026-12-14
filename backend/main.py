@@ -16,7 +16,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from . import fonts, imaging, render, secrets_store
-from .providers import higgsfield
+from .providers import higgsfield, higgsfield_mcp
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("LASERFORGE_DATA", ROOT / "data"))
@@ -206,7 +206,20 @@ def _set(k: str, v: str) -> None:
     _db.commit()
 
 
-def make_higgsfield() -> higgsfield.Client:
+def _mode() -> str:
+    return "mcp" if _setting("higgsfield_mode", "api") == "mcp" else "api"
+
+
+def _mcp_logged_in() -> bool:
+    return bool(secrets_store.get(higgsfield_mcp.TOK))
+
+
+def make_higgsfield():
+    if _mode() == "mcp":
+        if not _mcp_logged_in():
+            raise HTTPException(400, "Higgsfield-Zugangsdaten fehlen. Bitte unter Einstellungen anmelden.")
+        pay = _setting("higgsfield_mcp_pay", "")
+        return higgsfield_mcp.McpClient(secrets_store, use_unlim={"unlim": True, "credits": False}.get(pay))
     kid, sec = secrets_store.get("higgsfield_key_id"), secrets_store.get("higgsfield_key_secret")
     if not kid or not sec:
         raise HTTPException(400, "Higgsfield-Zugangsdaten fehlen. Bitte unter Einstellungen eintragen.")
@@ -230,7 +243,9 @@ def _usage_summary() -> dict:
 @app.get("/api/providers")
 def providers():
     return {"higgsfield": {
-        "configured": bool(secrets_store.get("higgsfield_key_id") and secrets_store.get("higgsfield_key_secret")),
+        "mode": _mode(), "pay": _setting("higgsfield_mcp_pay", ""), "mcp_logged_in": _mcp_logged_in(),
+        "configured": _mcp_logged_in() if _mode() == "mcp" else bool(
+            secrets_store.get("higgsfield_key_id") and secrets_store.get("higgsfield_key_secret")),
         "model": _setting("higgsfield_model", higgsfield.DEFAULT_MODEL),
         "resolution": _setting("higgsfield_resolution", "2K"),
         "usage": _usage_summary()}}
@@ -264,10 +279,34 @@ class SettingsReq(BaseModel):
     budget_usd: float | None = None
     model: str | None = None
     resolution: str | None = None
+    mode: str | None = None  # "api" | "mcp"
+    pay: str | None = None   # "" (fragen) | "credits" | "unlim"
+
+
+@app.post("/api/providers/higgsfield/mcp/login")
+def mcp_login():
+    """Oeffnet den Browser zur Higgsfield-Anmeldung (OAuth) und wartet bis zu 4 Min."""
+    try:
+        n = higgsfield_mcp.McpClient(secrets_store).login()
+    except higgsfield.HiggsfieldError as e:
+        raise HTTPException(502, str(e))
+    _set("higgsfield_mode", "mcp")
+    return {"ok": True, "tools": n}
+
+
+@app.delete("/api/providers/higgsfield/mcp")
+def mcp_logout():
+    secrets_store.delete(higgsfield_mcp.TOK)
+    secrets_store.delete(higgsfield_mcp.CLI)
+    return {"ok": True}
 
 
 @app.put("/api/providers/higgsfield/settings")
 def put_settings(req: SettingsReq):
+    if req.mode in ("api", "mcp"):
+        _set("higgsfield_mode", req.mode)
+    if req.pay in ("", "credits", "unlim"):
+        _set("higgsfield_mcp_pay", req.pay)
     if req.budget_usd is not None:
         _set("higgsfield_budget_usd", str(max(0.0, req.budget_usd)))
     if req.model is not None and req.model.strip():
@@ -303,8 +342,11 @@ def generate_higgsfield(req: GenReq):
             "resolution": _setting("higgsfield_resolution", "2K")}
     client = make_higgsfield()
     if req.estimate_only:
-        return {"usd": client.estimate(model, body), "aspect_ratio": body["aspect_ratio"], "model": model}
-    est = client.estimate(model, body)
+        e = client.estimate(model, body)
+        if _mode() == "mcp":
+            return {"usd": None, "credits": e, "aspect_ratio": body["aspect_ratio"], "model": "auto"}
+        return {"usd": e, "aspect_ratio": body["aspect_ratio"], "model": model}
+    est = client.estimate(model, body) if _mode() == "api" else None
     try:
         blobs = client.generate(model, body)
     except higgsfield.HiggsfieldError as e:
@@ -322,7 +364,7 @@ def generate_higgsfield(req: GenReq):
         raise HTTPException(502, "Die gelieferten Bilder waren nicht lesbar.")
     import time as _t
     _db.execute("INSERT INTO usage(ts,provider,model,images,usd,prompt) VALUES(?,?,?,?,?,?)",
-                (_t.time(), "higgsfield", model, len(out), est or 0.0, req.prompt[:200]))
+                (_t.time(), "higgsfield", model if _mode() == "api" else "mcp:auto", len(out), est or 0.0, req.prompt[:200]))
     _db.commit()
     return {"images": out, "usd": est, "usage": _usage_summary(), "aspect_ratio": body["aspect_ratio"]}
 

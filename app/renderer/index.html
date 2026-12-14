@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>LaserForge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="logo"><span class="logo-mark"></span>LaserForge</div>
+    <input id="projName" class="proj-name" placeholder="Projektname" spellcheck="false">
+    <div class="spacer"></div>
+    <span id="busy" class="busy" hidden>berechne …</span>
+    <button id="btnSettings" class="tool" title="API-Zugänge und Budget">⚙ Einstellungen</button>
+  </header>
+
+  <aside class="left">
+    <section>
+      <div class="sec-head"><h3>Formate</h3><button id="btnSavePreset" class="mini" title="Aktuelles Format mit allen Parametern speichern">+ Speichern</button></div>
+      <div id="presetList" class="preset-list"></div>
+    </section>
+    <section class="muted-sec">
+      <div class="sec-head"><h3>Bibliothek</h3><span class="soon">Etappe 2</span></div>
+      <p class="hint">Stilgrafiken speichern und in allen Projekten wiederverwenden.</p>
+    </section>
+  </aside>
+
+  <main class="center">
+    <div class="toolbar">
+      <div class="info" id="fmtInfo"></div>
+      <div class="spacer"></div>
+      <button id="btnOriginal" class="tool" title="Original (Graustufen) statt Umwandlung zeigen – gedrückt halten" hidden>Original</button>
+      <button id="btnDetail" class="tool" title="1:1-Ansicht in echter Druckauflösung – hier siehst du das Raster exakt">Detail 1:1</button>
+      <div class="zoom">
+        <button id="zOut" class="tool sq">−</button>
+        <button id="zFit" class="tool">Einpassen</button>
+        <button id="zIn" class="tool sq">+</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="paper" id="paper">
+        <img id="pimg" alt="" draggable="false">
+        <div id="overlay"></div>
+      </div>
+      <div class="guide gv" id="gv" hidden></div>
+      <div class="guide gh" id="gh" hidden></div>
+      <div class="detail-note" id="detailNote" hidden>1:1-Detailansicht · ziehen zum Verschieben</div>
+      <div class="empty" id="emptyHint">
+        <div class="empty-box">
+          <div class="empty-ico">⤓</div>
+          <b>Bilder hier ablegen</b>
+          <span>oder links unten Text hinzufügen</span>
+        </div>
+      </div>
+    </div>
+    <div class="drop" id="drop"><div>Bild loslassen zum Einfügen</div></div>
+  </main>
+
+  <aside class="right" id="right">
+    <section class="card">
+      <h3>Format</h3>
+      <div class="two">
+        <label class="field"><span>Breite (cm)</span><input type="number" id="fW" step="0.1" min="0.5" max="200"></label>
+        <label class="field"><span>Höhe (cm)</span><input type="number" id="fH" step="0.1" min="0.5" max="200"></label>
+      </div>
+      <div class="field"><span>Auflösung</span>
+        <div class="seg" id="dpiSeg">
+          <button data-dpi="300">300</button><button data-dpi="500">500</button><button data-dpi="600">600</button>
+        </div>
+      </div>
+      <div class="px" id="pxInfo"></div>
+    </section>
+
+    <section class="card">
+      <div class="sec-head"><h3>Elemente</h3>
+        <div><button id="btnAddText" class="mini accent">+ Text</button>
+        <button id="btnAddImage" class="mini">+ Bild</button></div></div>
+      <div id="elList" class="el-list"></div>
+      <input type="file" id="fileIn" accept="image/*" multiple hidden>
+    </section>
+
+    <div id="inspector"></div>
+  </aside>
+
+  <footer class="bar">
+    <button class="act" id="btnGen"><span>✦</span> Generieren</button>
+    <div class="credit" id="credit">
+      <div class="credit-row" id="crHf" title="Geschätzter Verbrauch dieses Monats (lokal mitgezählt) gegen dein Budget"><span>Higgsfield</span><i><b style="width:0"></b></i><small>–</small></div>
+      <div class="credit-row off" title="Kommt, sobald ein API-Key für Google eingerichtet wird"><span>Google</span><i><b style="width:0"></b></i><small>nicht aktiv</small></div>
+      <div class="credit-row off" title="Kommt, sobald ein API-Key für Claude eingerichtet wird"><span>Claude</span><i><b style="width:0"></b></i><small>nicht aktiv</small></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="act ghost" disabled title="Illustrator-Übergabe kommt in Etappe 4">Illustrator<em>Etappe 4</em></button>
+    <div class="save-wrap">
+      <button class="act primary" id="btnSave">Speichern <span class="caret">▾</span></button>
+      <div class="menu" id="saveMenu" hidden>
+        <button data-fmt="png">PNG · 1-bit · mit DPI</button>
+        <button data-fmt="tiff">TIFF · 1-bit · G4</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <h3>Format speichern</h3>
+    <p class="hint">Speichert Größe, Auflösung und die zuletzt genutzten Umwandlungs- und Schriftparameter.</p>
+    <input id="presetName" placeholder="z. B. Weinbox" spellcheck="false" maxlength="40">
+    <div class="modal-actions">
+      <button id="mCancel" class="mini">Abbrechen</button>
+      <button id="mOk" class="mini accent">Speichern</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="genModal" hidden>
+  <div class="modal-box wide">
+    <h3>Grafik generieren</h3>
+    <div class="field" style="margin-top:12px"><span>Anbieter</span>
+      <select id="genProvider"><option value="higgsfield">Higgsfield</option>
+        <option disabled>Google – API-Key fehlt (Etappe 3)</option><option disabled>Claude – API-Key fehlt (Etappe 3)</option></select></div>
+    <div class="field"><span>Prompt</span>
+      <textarea id="genPrompt" placeholder="z. B. Weinrebe mit Trauben und Blättern, Rahmenmotiv" spellcheck="false"></textarea></div>
+    <div class="two">
+      <label class="field"><span>Varianten</span><select id="genN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <label class="field"><span>Seitenverhältnis</span><select id="genAspect"><option value="">automatisch (aus Format)</option></select></label>
+    </div>
+    <label class="chk" style="margin:2px 0 10px"><input type="checkbox" id="genHint" checked> Gravur-Zusatz anhängen (S/W, Linienkunst, weißer Hintergrund)</label>
+    <div class="px" id="genEst">Kosten: wird beim Öffnen geschätzt …</div>
+    <div id="genResults" class="gen-results" hidden></div>
+    <div class="modal-actions">
+      <button id="genClose" class="mini">Schließen</button>
+      <button id="genEstBtn" class="mini">Kosten schätzen</button>
+      <button id="genGo" class="mini accent">Generieren</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="setModal" hidden>
+  <div class="modal-box wide">
+    <h3>Einstellungen · Higgsfield</h3>
+    <p class="hint">Die API ist ein eigenes Konto-Guthaben (USD, getrennt vom Abo). Zugangsdaten erstellst du in der Higgsfield-Konsole (Key-ID + Secret). Sie werden im Windows-Tresor gespeichert, nicht in Dateien.</p>
+    <div class="px" id="setState" style="margin:10px 0"></div>
+    <label class="field"><span>Key-ID</span><input id="setKeyId" type="text" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span>Key-Secret</span><input id="setKeySecret" type="password" autocomplete="off"></label>
+    <div class="two">
+      <label class="field"><span>Monatsbudget (USD)</span><input id="setBudget" type="number" min="0" step="1"></label>
+      <label class="field"><span>Auflösung</span><select id="setRes"><option>2K</option><option>4K</option></select></label>
+    </div>
+    <label class="field"><span>Modellpfad (fortgeschritten)</span><input id="setModel" type="text" spellcheck="false"></label>
+    <div class="modal-actions">
+      <button id="setRemove" class="mini danger">Zugang entfernen</button>
+      <div class="spacer"></div>
+      <button id="setClose" class="mini">Schließen</button>
+      <button id="setSave" class="mini accent">Speichern</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="fileHidden" hidden>
+<script src="app.js"></script>
+</body>
+</html>

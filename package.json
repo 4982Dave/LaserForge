@@ -1,0 +1,14 @@
+{
+  "name": "laserforge",
+  "version": "0.1.0",
+  "description": "Grafiken für Lasergravuren",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "backend": ".venv\\Scripts\\python.exe -m backend.main",
+    "test": ".venv\\Scripts\\python.exe -m pytest -q tests"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
